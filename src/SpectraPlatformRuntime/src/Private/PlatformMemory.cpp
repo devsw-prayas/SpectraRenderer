@@ -102,11 +102,11 @@ namespace Spectra::Platform::Runtime::Memory {
 		g_MemoryCapabilities.m_SupportsLargePages = (size != 0) && hasLargePagePrivilege();
 		ULONG highestNode = 0;
 		if (!GetNumaHighestNodeNumber(&highestNode)) {
-			g_MemoryCapabilities.m_MaxNumaNodes = 0;
+			g_MemoryCapabilities.m_MaxNumaNodes = 1;
 			g_MemoryCapabilities.m_SupportsNumaNodes = false;
 			g_MemoryCapabilities.m_ActiveNumaNodes = 1;
 		} else {
-			g_MemoryCapabilities.m_MaxNumaNodes = highestNode;
+			g_MemoryCapabilities.m_MaxNumaNodes = highestNode + 1; // GetNumaHighestNodeNumber gives an index, the field is a count
 			g_MemoryCapabilities.m_SupportsNumaNodes = true;
 			g_MemoryCapabilities.m_ActiveNumaNodes = getActiveNumaNodes();
 		}
@@ -231,7 +231,7 @@ namespace Spectra::Platform::Runtime::Memory {
 				// TODO
 			}
 
-			if (ro_Desc.m_NumaNode > g_MemoryCapabilities.m_MaxNumaNodes) {
+			if (ro_Desc.m_NumaNode >= g_MemoryCapabilities.m_MaxNumaNodes) {
 				// TODO
 			}
 		}

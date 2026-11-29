@@ -30,6 +30,10 @@ public:
 
 		const Memory::PlatformMemoryCapabilities& caps = VM::getMemoryCapabilities();
 		PLATFORM_CHECK(caps.m_ActiveNumaNodes >= 1);
+		PLATFORM_CHECK(VM::getMaxNumaNodes() >= 1 && VM::getMaxNumaNodes() == caps.m_MaxNumaNodes);
+		PLATFORM_CHECK(caps.m_ActiveNumaNodes <= caps.m_MaxNumaNodes);
+		PLATFORM_CHECK(VM::isValidNumaNode(0) == caps.m_SupportsNumaNodes);
+		PLATFORM_CHECK(!VM::isValidNumaNode(caps.m_MaxNumaNodes));
 		PLATFORM_CHECK(VM::supportsLargePages() == caps.m_SupportsLargePages);
 		if (caps.m_SupportsLargePages)
 			PLATFORM_CHECK(VM::getLargePageSize() > info.m_PageSize && VM::getLargePageSize() % info.m_PageSize == 0);
