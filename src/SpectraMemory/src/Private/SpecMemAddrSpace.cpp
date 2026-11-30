@@ -57,8 +57,8 @@ namespace Spectra::Memory::Internal {
 	// -------------------------------------------------------------------------
 	// init() — carves g_NodeMemory[node] into the regions declared in
 	// SpecMemAddrSpace.h, in the same on-disk order as the box comments there.
-	// Per SpectraMemory_VA_Layout_Addendum.md §2, node slots beyond the
-	// physically present NUMA node count are never initialized.
+	// Node slots beyond the physically present NUMA node count are never
+	// initialized.
 	// -------------------------------------------------------------------------
 
 	namespace {

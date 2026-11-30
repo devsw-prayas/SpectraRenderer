@@ -286,7 +286,7 @@ namespace Spectra::Platform::Runtime::Windows {
 	using HitTestFn = WindowHitTestResult(*)(int32_t v_X, int32_t v_Y);
 	using DropRegionFn = bool(*)(int32_t v_X, int32_t v_Y);
 
-	// See project_display_manager_frame_graph.md - the UI-thread-only pump loop
+	// The UI-thread-only pump loop
 	// calls this once per drained event to hand it off into a second, genuinely
 	// cross-thread queue owned by the caller. No-op (nullptr) by default.
 	struct WindowEvent;

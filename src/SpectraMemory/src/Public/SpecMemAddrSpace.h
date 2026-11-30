@@ -11,8 +11,7 @@ namespace Spectra::Memory::Internal {
 	// total at 4 nodes). Each node owns an independent VA reservation via VirtualAllocExNuma,
 	// so physical pages committed later stay node-local. Layout is identical per node. Every
 	// region below is documented immediately above the extern(s) that back it, in on-disk
-	// (low -> high address) order — the box IS the layout doc, there is no separate diagram
-	// to keep in sync.
+	// (low -> high address) order.
 
 	// -------------------------------------------------------------------------
 	// NUMA topology constants
@@ -29,7 +28,7 @@ namespace Spectra::Memory::Internal {
 	constexpr size_t SectionGuardSize = 2_MiB;
 
 	// -------------------------------------------------------------------------
-	// Per-node region sizes — locked, see SpectraMemory_VA_Layout_Addendum.md §3
+	// Per-node region sizes — locked
 	// -------------------------------------------------------------------------
 
 	constexpr size_t TlsfHeapSize = 24_GiB;
@@ -175,7 +174,7 @@ namespace Spectra::Memory::Internal {
 	//   POOL RESERVATION  (32 GiB)
 	//   All PoolAllocator<T> instances and pool internals. Sub-region byte
 	//   splits (Queue Allocations / Task Storage / Task I/O+Metadata) are
-	//   deferred — see SpectraMemory_VA_Layout_Addendum.md §5.
+	//   deferred.
 	extern VARegion g_PoolReserve[MAX_NUMA_NODES];
 	// +======================================================================+
 

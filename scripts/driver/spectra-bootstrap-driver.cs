@@ -1226,8 +1226,7 @@ string DiagnosticTemplate(string p_prefix, string p_moduleHeader, string p_compi
 // exec-gen
 //
 // Reads config/spectra-err.json + config/spectra-exec.json (two SEPARATE domain/code
-// namespaces - fail-fast ErrContext vs recoverable InstrumentedException, per the
-// SpectraInstrumentation design doc's Domain/Code Resolution Model). Every value is a
+// namespaces - fail-fast ErrContext vs recoverable InstrumentedException). Every value is a
 // packed 32-bit constant: 0xD0 [class-byte: EA=err/EB=exec] [ModuleId] [Code], with
 // ModuleId/Code each a single 00-FF byte from the JSON. For every module referenced in
 // either file, emits src/<Module>/src/Internal/<Module>.generated.h - no message strings
@@ -1375,7 +1374,7 @@ bool ValidateUniquePairs(string p_Path, Dictionary<string, ExecGenEntry> p_Modul
     return true;
 }
 
-// Packs the doc's locked byte layout: [0xD0 : fixed Spectra prefix][class byte: EA
+// Packs the locked byte layout: [0xD0 : fixed Spectra prefix][class byte: EA
 // err / EB exec][ModuleId][Code]. This packed value IS the DomainCode passed to
 // ErrScope/PushException - RawCode stays a separate, caller-supplied VkResult/
 // cudaError_t/HRESULT value, untouched by this scheme.
@@ -1624,7 +1623,7 @@ void Banner(string title)
 }
 
 // module_id/code are written as "0x01"-style single-byte hex strings in the config
-// JSON (the doc's locked [0xD0][EA/EB][ModuleId][Code] layout) - JSON has no hex
+// JSON (the locked [0xD0][EA/EB][ModuleId][Code] layout) - JSON has no hex
 // numeric literal, so these arrive as strings and get parsed+range-checked here.
 byte? ParseHexByte(string? p_Value)
 {
