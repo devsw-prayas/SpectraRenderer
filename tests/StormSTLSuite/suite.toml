@@ -138,3 +138,18 @@ kind = "performance"
 id = "memfindbyte-throughput-l2"
 fixture = "TestFixture28"
 kind = "performance"
+[[test]]
+id = "memmove-matches-reference-overlap-small-size-sweep"
+fixture = "TestFixture29"
+kind = "correctness"
+
+[[test]]
+id = "memmove-matches-reference-overlap-large-size-sweep"
+fixture = "TestFixture30"
+kind = "correctness"
+
+[[test]]
+id = "memmove-zero-size-and-self-move-leave-buffer-unchanged"
+fixture = "TestFixture31"
+kind = "correctness"
+
