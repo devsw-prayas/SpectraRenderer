@@ -131,6 +131,24 @@ namespace {
 		return rates[reps / 2];
 	}
 
+	// Like benchMove, but call i works on region i % 16 (regions 64 KiB apart), so no call reads bytes the previous
+	// call just stored: measures throughput without the store-to-load chain a repeated in-place move creates.
+	double benchMoveSpread(MoveFn fn, uint8_t* dst, const uint8_t* src, size_t n) {
+		constexpr size_t regions = 16, stride = 64 << 10;
+		const size_t calls = std::max<size_t>(regions, (256ull << 20) / n / regions * regions);
+		constexpr int reps = 15;
+		for (size_t i = 0; i < calls / 4 + 1; ++i) fn(dst + (i % regions) * stride, src + (i % regions) * stride, n);
+		double rates[reps];
+		for (int r = 0; r < reps; ++r) {
+			const auto t0 = std::chrono::steady_clock::now();
+			for (size_t i = 0; i < calls; ++i) fn(dst + (i % regions) * stride, src + (i % regions) * stride, n);
+			const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+			rates[r] = double(calls) * double(n) / sec / double(1ull << 30);
+		}
+		std::sort(rates, rates + reps);
+		return rates[reps / 2];
+	}
+
 	void memMoveBench() {
 		// Logical CPU 2 = second P-core's first hyperthread on the i5-13450HX (P-cores are logical 0-11, E-cores 12-15).
 		const DWORD_PTR prevMask = SetThreadAffinityMask(GetCurrentThread(), DWORD_PTR(1) << 2);
@@ -164,10 +182,80 @@ namespace {
 		SetThreadPriority(GetCurrentThread(), prevPrio);
 		if (prevMask) SetThreadAffinityMask(GetCurrentThread(), prevMask);
 	}
+
+	// Calibration sweeps for the memMove cutoffs: rep movsb start size (forward, large distance) and the
+	// non-temporal distance floor (big sizes, distance sweep). Cells print "stl vs std +delta%".
+	void memMoveCal(char v_Which) {
+		const DWORD_PTR prevMask = SetThreadAffinityMask(GetCurrentThread(), DWORD_PTR(1) << 2);
+		const int prevPrio = GetThreadPriority(GetCurrentThread());
+		SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+
+		std::vector<uint8_t> buf((200ull << 20) + 4096);
+		for (size_t i = 0; i < buf.size(); ++i) buf[i] = static_cast<uint8_t>(i * 131);
+		uint8_t* base = reinterpret_cast<uint8_t*>((reinterpret_cast<uintptr_t>(buf.data()) + 63) & ~uintptr_t(63)) + 1024;
+
+		auto l_cell = [&](size_t v_Dst, size_t v_Src, size_t v_N) {
+			const double sstd = benchMove(stdMove, base + v_Dst, base + v_Src, v_N);
+			const double sstl = benchMove(stlMove, base + v_Dst, base + v_Src, v_N);
+			char cell[64];
+			snprintf(cell, sizeof(cell), "%6.1f vs %6.1f %+4.0f%%", sstl, sstd, (sstl / sstd - 1.0) * 100.0);
+			printf(" | %-22s", cell);
+		};
+
+		// BOOTSTRAP_CAL=1 runs only the first sweep, =2 only the second, =4 only the per-call ladder, anything else 1+2.
+		if (v_Which == '4') {
+			printf("[cal] per-call ns, fwd d=n/2: same bytes every call | rotating over 16 regions\n");
+			printf("%6s | %8s %8s %8s | %8s %8s %8s\n", "size", "stl", "std", "diff", "stl", "std", "diff");
+			for (size_t n = 256; n <= 2048; n += (n < 1024 ? 32 : 256)) {
+				double ns[4];
+				for (int k = 0; k < 2; ++k) {
+					auto* const l_bench = k == 0 ? &benchMove : &benchMoveSpread;
+					const double rStl = l_bench(stlMove, base, base + n / 2, n);
+					const double rStd = l_bench(stdMove, base, base + n / 2, n);
+					ns[2 * k] = double(n) / (rStl * double(1ull << 30)) * 1e9;
+					ns[2 * k + 1] = double(n) / (rStd * double(1ull << 30)) * 1e9;
+				}
+				printf("%6zu | %8.2f %8.2f %+8.2f | %8.2f %8.2f %+8.2f\n", n, ns[0], ns[1], ns[0] - ns[1], ns[2], ns[3], ns[2] - ns[3]);
+			}
+		}
+		if (v_Which != '2' && v_Which != '4') {
+			printf("[cal] forward overlap, large distance (rep movsb cutoff)\n");
+			printf("%10s | %-22s | %-22s | %-22s\n", "size", "fwd d=n/2", "fwd d=n/4", "fwd d=256");
+			for (size_t n : { 512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384, 32768 }) {
+				printf("%10zu", n);
+				l_cell(0, n / 2, n);
+				l_cell(0, n / 4, n);
+				l_cell(0, 256, n);
+				printf("\n");
+			}
+		}
+		if (v_Which != '1' && v_Which != '4') {
+			printf("[cal] big overlapping moves, distance sweep (non-temporal distance floor)\n");
+			printf("%10s %10s | %-22s | %-22s\n", "size", "dist", "fwd", "bwd");
+			for (size_t n : { 8ull << 20, 16ull << 20, 64ull << 20 }) {
+				for (size_t d : { 8ull, 64ull, 512ull, 4096ull, 32768ull, 262144ull, 512ull << 10, 1ull << 20, 1536ull << 10, 2ull << 20, n / 2 }) {
+					printf("%10zu %10zu", n, d);
+					l_cell(0, d, n);
+					l_cell(d, 0, n);
+					printf("\n");
+				}
+			}
+		}
+
+		SetThreadPriority(GetCurrentThread(), prevPrio);
+		if (prevMask) SetThreadAffinityMask(GetCurrentThread(), prevMask);
+	}
+
 }
 
 int bootstrapRun() {
 	if (GetEnvironmentVariableA("BOOTSTRAP_BENCH", nullptr, 0) != 0) memMoveBench();
+	if (GetEnvironmentVariableA("BOOTSTRAP_CAL", nullptr, 0) != 0) {
+		char which[8] = {};
+		GetEnvironmentVariableA("BOOTSTRAP_CAL", which, sizeof(which));
+		memMoveCal(which[0]);
+		return 0;
+	}
 	const bool ok = memMoveCheck() && frameExample() && latchExample() && exchangerExample();
 	return ok ? 0 : 1;
 }
