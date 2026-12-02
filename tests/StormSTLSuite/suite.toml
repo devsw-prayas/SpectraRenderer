@@ -153,3 +153,18 @@ id = "memmove-zero-size-and-self-move-leave-buffer-unchanged"
 fixture = "TestFixture31"
 kind = "correctness"
 
+
+[[test]]
+id = "iterable-tag-and-contiguous-layout-checks-on-mock-containers"
+fixture = "TestFixture32"
+kind = "correctness"
+
+[[test]]
+id = "iterable-iterate-on-builds-allowed-iterator-and-keeps-constness"
+fixture = "TestFixture33"
+kind = "correctness"
+
+[[test]]
+id = "iterable-contiguous-iter-walks-forward-reverse-empty-and-const"
+fixture = "TestFixture34"
+kind = "correctness"
