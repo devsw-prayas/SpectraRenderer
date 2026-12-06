@@ -168,3 +168,8 @@ kind = "correctness"
 id = "iterable-contiguous-iter-walks-forward-reverse-empty-and-const"
 fixture = "TestFixture34"
 kind = "correctness"
+
+[[test]]
+id = "iterable-iterator-guard-versions-and-refuses-temporaries"
+fixture = "TestFixture35"
+kind = "correctness"

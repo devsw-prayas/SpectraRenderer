@@ -20,14 +20,14 @@ namespace TestFixture33Checks {
 	using namespace Stl::Iterable;
 	using namespace StlIterMocks;
 
-	// on<As>(ds) builds As<DS> for the container as passed, const included.
-	static_assert(std::is_same_v<decltype(Iterate::on<MockIter>(std::declval<MockVec<int>&>())), MockIter<MockVec<int>>>);
-	static_assert(std::is_same_v<decltype(Iterate::on<MockIter>(std::declval<const MockVec<int>&>())), MockIter<const MockVec<int>>>);
+	// on<As>(ds) returns IteratorGuard<As<DS>> for the container as passed, const included.
+	static_assert(std::is_same_v<decltype(Iterate::on<MockIter>(std::declval<MockVec<int>&>())), IteratorGuard<MockIter<MockVec<int>>>>);
+	static_assert(std::is_same_v<decltype(Iterate::on<MockIter>(std::declval<const MockVec<int>&>())), IteratorGuard<MockIter<const MockVec<int>>>>);
 
 	// A defaulted second parameter binds to on's one-parameter template, and so does an alias.
-	static_assert(std::is_same_v<decltype(Iterate::on<MockDirIter>(std::declval<MockVec<int>&>())), MockDirIter<MockVec<int>, 0>>);
-	static_assert(std::is_same_v<decltype(Iterate::on<MockRevIter>(std::declval<MockVec<int>&>())), MockDirIter<MockVec<int>, 1>>);
-	static_assert(std::is_same_v<decltype(Iterate::on<MockRevIter>(std::declval<const MockVec<int>&>())), MockDirIter<const MockVec<int>, 1>>);
+	static_assert(std::is_same_v<decltype(Iterate::on<MockDirIter>(std::declval<MockVec<int>&>())), IteratorGuard<MockDirIter<MockVec<int>, 0>>>);
+	static_assert(std::is_same_v<decltype(Iterate::on<MockRevIter>(std::declval<MockVec<int>&>())), IteratorGuard<MockDirIter<MockVec<int>, 1>>>);
+	static_assert(std::is_same_v<decltype(Iterate::on<MockRevIter>(std::declval<const MockVec<int>&>())), IteratorGuard<MockDirIter<const MockVec<int>, 1>>>);
 }
 
 class TestFixture33 final
@@ -54,26 +54,26 @@ public:
 
 		// The iterator is built over the very container passed in.
 		auto l_it = Iterate::on<MockIter>(l_vec);
-		STL_TEST_CHECK(l_it.m_Ds == &l_vec);
-		STL_TEST_CHECK(IterAccess::data(*l_it.m_Ds) == m_storage);
+		STL_TEST_CHECK(&*l_it == &l_vec);
+		STL_TEST_CHECK(IterAccess::data(*l_it) == m_storage);
 
 		// Through a const container the iterator only gets read access.
 		auto l_constIt = Iterate::on<MockIter>(l_constVec);
-		STL_TEST_CHECK(l_constIt.m_Ds == &l_vec);
-		static_assert(std::is_same_v<decltype(IterAccess::data(*l_constIt.m_Ds)), const int*>);
-		STL_TEST_CHECK(IterAccess::data(*l_constIt.m_Ds)[3] == 4);
+		STL_TEST_CHECK(&*l_constIt == &l_vec);
+		static_assert(std::is_same_v<decltype(IterAccess::data(*l_constIt)), const int*>);
+		STL_TEST_CHECK(IterAccess::data(*l_constIt)[3] == 4);
 
 		// Alias and defaulted-parameter iterators reach the same container.
 		auto l_fwd = Iterate::on<MockDirIter>(l_vec);
 		auto l_rev = Iterate::on<MockRevIter>(l_vec);
-		STL_TEST_CHECK(l_fwd.m_Ds == &l_vec);
-		STL_TEST_CHECK(l_rev.m_Ds == &l_vec);
+		STL_TEST_CHECK(&*l_fwd == &l_vec);
+		STL_TEST_CHECK(&*l_rev == &l_vec);
 
 		// A C array container goes through the same entry point.
 		MockArr<int, 8> l_arr;
 		auto l_arrIt = Iterate::on<MockIter>(l_arr);
-		STL_TEST_CHECK(l_arrIt.m_Ds == &l_arr);
-		STL_TEST_CHECK(IterAccess::size(*l_arrIt.m_Ds) == 8);
+		STL_TEST_CHECK(&*l_arrIt == &l_arr);
+		STL_TEST_CHECK(IterAccess::size(*l_arrIt) == 8);
 	}
 
 	void resetImpl(Hades::Runtime::NullDeviceAdapter& ro_Adapter) noexcept {

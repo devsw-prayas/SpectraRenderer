@@ -82,18 +82,60 @@ namespace StlIterMocks {
 	// No storage members at all: must be rejected without a hard error.
 	struct MockEmpty final {};
 
+	// Contiguous and versioned: the shape a real container has once it carries m_Version.
+	// bump() stands in for a structural change (grow, insert, erase).
+	template<typename T>
+	class MockVerVec final {
+		friend struct Stl::Iterable::IterAccess;
+
+	private:
+		T* m_Data{ nullptr };
+		size_t m_Size{ 0 };
+		uint32_t m_Version{ 0 };
+
+	public:
+		MockVerVec(T* p_Data, size_t v_Size) noexcept : m_Data(p_Data), m_Size(v_Size) {}
+		void bump() noexcept { ++m_Version; }
+		void resize(size_t v_Size) noexcept { m_Size = v_Size; ++m_Version; }
+	};
+
+	// Befriended, but m_Version is not a uint32_t: must not count as versioned.
+	class MockWrongVersion final {
+		friend struct Stl::Iterable::IterAccess;
+
+	private:
+		int* m_Data{ nullptr };
+		size_t m_Size{ 0 };
+		uint64_t m_Version{ 0 };
+
+	public:
+		uint64_t touch() const noexcept { return m_Version + m_Size + (m_Data != nullptr); }
+	};
+
+	// The right member, but IterAccess is not a friend: must not count as versioned.
+	class MockVersionNoFriend final {
+	private:
+		uint32_t m_Version{ 0 };
+
+	public:
+		uint32_t touch() const noexcept { return m_Version; }
+	};
+
 	// Mock iterators. MockIter takes one parameter; MockDirIter has a defaulted second one,
 	// the shape planned for ContiguousIter<D, IterDir = Forward>, and MockRevIter is its alias.
+	// operator* hands back the container, so a test can see through IteratorGuard which one was bound.
 	template<typename D>
 	struct MockIter final {
 		D* m_Ds;
 		explicit MockIter(D& r_Ds) noexcept : m_Ds(&r_Ds) {}
+		D& operator*() const noexcept { return *m_Ds; }
 	};
 
 	template<typename D, int K = 0>
 	struct MockDirIter final {
 		D* m_Ds;
 		explicit MockDirIter(D& r_Ds) noexcept : m_Ds(&r_Ds) {}
+		D& operator*() const noexcept { return *m_Ds; }
 	};
 
 	template<typename D>
@@ -127,4 +169,10 @@ struct Stl::Iterable::IterIntrospect<StlIterMocks::MockArr<int, 8>> final {
 template<>
 struct Stl::Iterable::IterIntrospect<StlIterMocks::MockVec<double>> final {
 	using Tags = TagTup<ContiguousIter<StlIterMocks::MockVec<double>>>;
+};
+
+template<>
+struct Stl::Iterable::IterIntrospect<StlIterMocks::MockVerVec<int>> final {
+	using Tags = TagTup<ContiguousIter<StlIterMocks::MockVerVec<int>>,
+	                    ReverseContiguousIter<StlIterMocks::MockVerVec<int>>>;
 };
