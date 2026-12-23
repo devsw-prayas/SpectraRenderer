@@ -25,3 +25,9 @@
 	path = common/Valhalla
 	url = https://github.com/devsw-prayas/Valhalla-Reflection.git
 	branch = bleeding-edge
+[submodule "tests"]
+	path = tests
+	url = https://github.com/devsw-prayas/Spectra-Tests.git
+	branch = bleeding-edge
+	update = none
+	ignore = dirty
