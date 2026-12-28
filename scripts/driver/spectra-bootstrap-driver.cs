@@ -29,7 +29,7 @@ var rest = args[1..];
 return command switch
 {
     "cmake-init" => CmakeInit(rootDir, config, rest),
-    "submodule-update" => SubmoduleUpdate(rootDir, rest),
+    "submodule-update" => SubmoduleUpdate(rootDir, config, rest),
     "module-gen" => ModuleGen(rest),
     "cu-check" => CuCheck(rootDir, config, rest),
     "vk-check" => VkCheck(rootDir, config, rest),
@@ -55,7 +55,7 @@ void PrintUsage()
     Console.WriteLine("Commands:");
     Console.WriteLine("  help, -h, --help                                       Show this message");
     Console.WriteLine("  cmake-init [-f] [-preq] [-clangcl]                     Configure cmake (-f: delete CMakeCache.txt first, -preq: check cmake/VS2022 first, -clangcl: configure a separate clang-cl + CUDA build tree with Ninja inside the VS dev environment)");
-    Console.WriteLine("  submodule-update [--remote]                            git submodule update --init --recursive (--remote: also pull latest tracked branch)");
+    Console.WriteLine("  submodule-update [--remote] [--tests]                  git submodule update --init --recursive (--remote: also pull latest tracked branch; --tests: also fetch the opt-in test suites)");
     Console.WriteLine("  module-gen -lib|-dll|-exe -cpp17|-cpp20|-cpp23 -n \"Name\" -dir <location>   Scaffold a new module");
     Console.WriteLine("  cu-check [-d]                                          Check for CUDA toolkit (-d: install if missing)");
     Console.WriteLine("  vk-check [-d]                                          Check for Vulkan SDK (-d: install if missing)");
@@ -152,13 +152,22 @@ int CmakeInit(string p_RootDir, Config p_Config, string[] p_Rest)
 
 // submodule-update
 
-int SubmoduleUpdate(string p_RootDir, string[] p_Rest)
+// The test suites (Spectra-Tests, mounted at testsDir) are marked `update = none` in
+// .gitmodules, so a plain update skips them; --tests overrides that for one call.
+int SubmoduleUpdate(string p_RootDir, Config p_Config, string[] p_Rest)
 {
     var remote = p_Rest.Contains("--remote");
+    var withTests = p_Rest.Contains("--tests");
     var args = "submodule update --init --recursive" + (remote ? " --remote" : "");
 
     Console.WriteLine("[INFO] Updating submodules... \n");
     var exitCode = Run("git", $"-C \"{p_RootDir}\" {args}");
+    if (exitCode == 0 && withTests)
+    {
+        var testsPath = p_Config.TestsDir.Replace('\\', '/');
+        Console.WriteLine($"\n[INFO] Updating test suites ({testsPath})... \n");
+        exitCode = Run("git", $"-C \"{p_RootDir}\" -c submodule.{testsPath}.update=checkout {args} -- {testsPath}");
+    }
     Console.WriteLine(exitCode == 0 ? "[OK] Submodules up to date." : "[ERROR] Submodule update failed.");
     return exitCode;
 }
@@ -570,6 +579,8 @@ int TestSuites(string p_RootDir, Config p_Config, string[] p_Rest)
     if (!File.Exists(configPath))
     {
         Console.WriteLine($"[ERROR] {configPath} not found.");
+        if (!Directory.Exists(testsDir) || !Directory.EnumerateFileSystemEntries(testsDir).Any())
+            Console.WriteLine("        The test suites are an opt-in submodule. Fetch them with: driver.bat submodule-update --tests");
         return 1;
     }
 
